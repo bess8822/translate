@@ -1,0 +1,712 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>國小 EFL 英文講稿翻譯與發音助手</title>
+    <!-- 引入 Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- 引入 Google Fonts: Inter 與 Noto Sans TC -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet">
+    <!-- 引入 FontAwesome 圖示 -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'Noto Sans TC', 'sans-serif'],
+                    },
+                    colors: {
+                        brand: {
+                            50: '#f0f9ff',
+                            100: '#e0f2fe',
+                            500: '#0ea5e9',
+                            600: '#0284c7',
+                            700: '#0369a1',
+                        },
+                        chunk: {
+                            bg: '#fef9c3',
+                            border: '#fde047',
+                            text: '#854d0e'
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        /* 自訂捲軸與動畫效果 */
+        .word-btn {
+            transition: all 0.15s ease;
+        }
+        .word-btn:hover {
+            transform: translateY(-2px);
+            background-color: #bae6fd;
+            color: #0369a1;
+        }
+        .word-btn:active {
+            transform: translateY(0);
+        }
+        .chunk-card {
+            transition: all 0.2s ease;
+        }
+        .chunk-card:hover {
+            border-color: #0ea5e9;
+            box-shadow: 0 4px 12px rgba(14, 165, 233, 0.15);
+        }
+        /* 隱藏原生音訊控制器的微調 */
+        .loading-dots::after {
+            content: '.';
+            animation: dots 1.5s steps(5, end) infinite;
+        }
+        @keyframes dots {
+            0%, 20% { content: '.'; }
+            40% { content: '..'; }
+            60% { content: '...'; }
+            80%, 100% { content: ''; }
+        }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-800 min-h-screen flex flex-col">
+
+    <!-- 頂部導覽列 -->
+    <header class="bg-white border-b border-slate-200 sticky top-0 z-30 shadow-sm">
+        <div class="max-w-5xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between">
+            <div class="flex items-center space-x-3">
+                <div class="w-10 h-10 bg-brand-500 text-white rounded-xl flex items-center justify-center shadow-md shadow-brand-500/30">
+                    <i class="fa-solid fa-wand-magic-sparkles text-lg"></i>
+                </div>
+                <div>
+                    <h1 class="text-lg sm:text-xl font-bold text-slate-800 leading-tight">EFL 英文講稿小幫手</h1>
+                    <p class="text-xs text-slate-500 hidden sm:block">專為國小學生設計的翻譯、斷句 (Chunk) 與真人發音工具</p>
+                </div>
+            </div>
+            
+            <div class="flex items-center space-x-2">
+                <button onclick="openSettingsModal()" class="p-2.5 text-slate-600 hover:text-brand-600 hover:bg-brand-50 rounded-xl transition flex items-center space-x-1.5 text-sm font-medium border border-slate-200">
+                    <i class="fa-solid fa-gear"></i>
+                    <span class="hidden sm:inline">設定</span>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- 主要內容區 -->
+    <main class="flex-grow max-w-5xl w-full mx-auto px-4 sm:px-6 py-6 sm:py-8 space-y-6">
+        
+        <!-- 提示訊息框 (替代 alert) -->
+        <div id="toast" class="fixed bottom-5 right-5 z-50 transform translate-y-20 opacity-0 transition-all duration-300 pointer-events-none">
+            <div id="toastContent" class="bg-slate-800 text-white px-4 py-3 rounded-xl shadow-lg flex items-center space-x-2 text-sm font-medium">
+                <i id="toastIcon" class="fa-solid fa-circle-info text-brand-400"></i>
+                <span id="toastMessage">訊息內容</span>
+            </div>
+        </div>
+
+        <!-- 步驟 1：輸入中文講稿 -->
+        <section class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+            <div class="px-5 py-4 border-b border-slate-100 flex flex-wrap items-center justify-between gap-2 bg-slate-50/50">
+                <div class="flex items-center space-x-2">
+                    <span class="w-6 h-6 rounded-full bg-brand-100 text-brand-700 text-xs font-bold flex items-center justify-center">1</span>
+                    <h2 class="font-bold text-slate-700">貼上中文講稿</h2>
+                </div>
+                <button onclick="loadExampleText()" class="text-xs font-medium text-brand-600 hover:text-brand-700 bg-brand-50 hover:bg-brand-100 px-3 py-1.5 rounded-lg transition">
+                    <i class="fa-solid fa-lightbulb mr-1"></i> 載入範例講稿
+                </button>
+            </div>
+            <div class="p-5">
+                <textarea id="chineseInput" rows="4" 
+                    class="w-full p-4 rounded-xl border border-slate-200 focus:border-brand-500 focus:ring-2 focus:ring-brand-200 outline-none transition resize-none text-slate-700 placeholder-slate-400 text-base leading-relaxed"
+                    placeholder="請在這裡貼上學生的中文演講稿或自我介紹...&#10;例如：大家好！我叫小明，今年十歲。我最喜歡的動物是可愛的貓咪。"></textarea>
+                
+                <div class="mt-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div class="flex items-center space-x-2 text-xs text-slate-500">
+                        <i class="fa-solid fa-circle-check text-emerald-500"></i>
+                        <span>會自動翻譯為國小簡單單字，並標記換氣點 (Chunks)</span>
+                    </div>
+                    <button id="translateBtn" onclick="translateScript()" 
+                        class="w-full sm:w-auto px-6 py-3 bg-brand-600 hover:bg-brand-700 text-white font-bold rounded-xl shadow-md shadow-brand-500/20 transition flex items-center justify-center space-x-2">
+                        <i class="fa-solid fa-language text-lg"></i>
+                        <span>開始翻譯與斷句</span>
+                    </button>
+                </div>
+            </div>
+        </section>
+
+        <!-- 載入中狀態 -->
+        <div id="loadingSection" class="hidden py-12 text-center">
+            <div class="inline-flex items-center justify-center w-14 h-14 rounded-2xl bg-brand-100 text-brand-600 mb-3 animate-bounce">
+                <i class="fa-solid fa-robot text-2xl"></i>
+            </div>
+            <p class="text-slate-700 font-bold text-lg">AI 老師正在幫你翻譯與斷句<span class="loading-dots"></span></p>
+            <p class="text-slate-500 text-sm mt-1">正在把中文變成適合國小閱讀的簡單英文</p>
+        </div>
+
+        <!-- 步驟 2：語音播放與控制面板 -->
+        <section id="resultSection" class="hidden space-y-6">
+            
+            <!-- 語音控制列 -->
+            <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 sm:p-5 sticky top-20 z-20">
+                <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
+                    <!-- 播放按鈕群 -->
+                    <div class="flex flex-wrap items-center gap-2">
+                        <button id="playAllBtn" onclick="playAllScript()" 
+                            class="px-5 py-2.5 bg-emerald-500 hover:bg-emerald-600 text-white font-bold rounded-xl shadow-sm transition flex items-center space-x-2">
+                            <i class="fa-solid fa-play"></i>
+                            <span>朗讀整篇</span>
+                        </button>
+                        <button id="stopBtn" onclick="stopAudio()" 
+                            class="px-4 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 font-medium rounded-xl transition flex items-center space-x-1.5">
+                            <i class="fa-solid fa-stop"></i>
+                            <span>停止</span>
+                        </button>
+                        <button onclick="copyEnglishText()" 
+                            class="px-4 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 font-medium rounded-xl transition flex items-center space-x-1.5">
+                            <i class="fa-regular fa-copy"></i>
+                            <span>複製英文</span>
+                        </button>
+                    </div>
+
+                    <!-- 語速與引擎調整 -->
+                    <div class="flex flex-wrap items-center gap-4 bg-slate-50 px-4 py-2.5 rounded-xl border border-slate-200">
+                        <div class="flex items-center space-x-2">
+                            <i class="fa-solid fa-gauge-high text-slate-400 text-sm"></i>
+                            <label for="rateSlider" class="text-xs font-bold text-slate-600 whitespace-nowrap">語速</label>
+                            <input type="range" id="rateSlider" min="0.5" max="1.4" step="0.1" value="0.85" 
+                                oninput="updateRateDisplay(this.value)"
+                                class="w-24 accent-brand-600 cursor-pointer">
+                            <span id="rateValue" class="text-xs font-bold text-brand-700 w-8 text-right">0.85x</span>
+                        </div>
+                        <div class="h-4 w-px bg-slate-300 hidden sm:block"></div>
+                        <div class="flex items-center space-x-2">
+                            <label class="text-xs font-bold text-slate-600 whitespace-nowrap">語音引擎</label>
+                            <select id="voiceEngineSelect" onchange="toggleVoiceEngine()" class="text-xs font-medium bg-white border border-slate-300 rounded-lg px-2 py-1 outline-none focus:border-brand-500">
+                                <option value="browser">瀏覽器內建 (快/可調速)</option>
+                                <option value="gemini">Gemini 真人感 AI 語音</option>
+                            </select>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- 提示小標籤 -->
+                <div class="mt-3 pt-3 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
+                    <div>
+                        <span class="inline-block w-2 h-2 rounded-full bg-amber-400 mr-1"></span>
+                        黃色區塊代表一個 <strong>Chunk (意群/換氣點)</strong>，可以點擊每個 Chunk 的喇叭圖示單獨練習！
+                    </div>
+                    <div>
+                        <i class="fa-solid fa-hand-pointer text-brand-500 mr-1"></i>
+                        點擊任何一個 <strong>英文單字</strong> 都可以聽發音
+                    </div>
+                </div>
+            </div>
+
+            <!-- 翻譯結果與 Chunk 卡片列表 -->
+            <div id="sentencesContainer" class="space-y-4">
+                <!-- 動態產生內容 -->
+            </div>
+
+        </section>
+
+    </main>
+
+    <!-- 頁尾 -->
+    <footer class="bg-white border-t border-slate-200 py-5 mt-auto">
+        <div class="max-w-5xl mx-auto px-4 sm:px-6 text-center text-xs text-slate-500">
+            <p>專為國小 EFL 英文學習設計 • 支援 GitHub Pages 靜態部署</p>
+        </div>
+    </footer>
+
+    <!-- 設定 Modal (API Key 與語音選擇) -->
+    <div id="settingsModal" class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl shadow-xl max-w-md w-full overflow-hidden transform transition-all">
+            <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
+                <h3 class="font-bold text-slate-800 flex items-center space-x-2">
+                    <i class="fa-solid fa-gear text-brand-500"></i>
+                    <span>系統設定</span>
+                </h3>
+                <button onclick="closeSettingsModal()" class="text-slate-400 hover:text-slate-600 p-1 rounded-lg">
+                    <i class="fa-solid fa-xmark text-lg"></i>
+                </button>
+            </div>
+            <div class="p-5 space-y-5">
+                <!-- Gemini API Key 設定 (發布到 GitHub 時使用) -->
+                <div>
+                    <label class="block text-sm font-bold text-slate-700 mb-1">Gemini API Key (選填)</label>
+                    <input type="password" id="apiKeyInput" 
+                        class="w-full px-3 py-2.5 rounded-xl border border-slate-300 focus:border-brand-500 focus:ring-2 focus:ring-brand-200 outline-none text-sm"
+                        placeholder="在 GitHub Pages 部署時請填入您的 Key">
+                    <p class="text-xs text-slate-500 mt-1.5 leading-relaxed">
+                        <i class="fa-solid fa-shield-halved text-emerald-500 mr-1"></i>
+                        Key 僅會安全地儲存在您的瀏覽器本地端 (localStorage)，不會上傳到任何伺服器。在預覽環境中可留空直接體驗。
+                    </p>
+                </div>
+
+                <!-- 瀏覽器內建語音選擇 -->
+                <div>
+                    <label class="block text-sm font-bold text-slate-700 mb-1">瀏覽器朗讀聲音 (Web Speech)</label>
+                    <select id="browserVoiceSelect" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 focus:border-brand-500 outline-none text-sm bg-white">
+                        <option value="">自動選擇英文語音</option>
+                    </select>
+                </div>
+            </div>
+            <div class="px-5 py-3 bg-slate-50 border-t border-slate-100 flex justify-end space-x-2">
+                <button onclick="closeSettingsModal()" class="px-4 py-2 text-sm font-medium text-slate-600 hover:bg-slate-200 rounded-xl transition">取消</button>
+                <button onclick="saveSettings()" class="px-4 py-2 text-sm font-bold text-white bg-brand-600 hover:bg-brand-700 rounded-xl transition">儲存設定</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // ==========================================
+        // 全域狀態與設定
+        // ==========================================
+        const DEFAULT_API_KEY = ""; // 預覽環境會自動注入 API Key
+        let userApiKey = localStorage.getItem('efl_gemini_api_key') || DEFAULT_API_KEY;
+        let parsedSentences = []; // 儲存翻譯後的結構化資料
+        let browserVoices = [];
+        let currentAudio = null; // 儲存 Gemini TTS 的 Audio 物件
+
+        // ==========================================
+        // 初始化
+        // ==========================================
+        window.addEventListener('DOMContentLoaded', () => {
+            initBrowserVoices();
+            if (speechSynthesis.onvoiceschanged !== undefined) {
+                speechSynthesis.onvoiceschanged = initBrowserVoices;
+            }
+            document.getElementById('apiKeyInput').value = localStorage.getItem('efl_gemini_api_key') || '';
+        });
+
+        // 載入瀏覽器支援的英文語音
+        function initBrowserVoices() {
+            const synth = window.speechSynthesis;
+            if (!synth) return;
+            browserVoices = synth.getVoices().filter(v => v.lang.startsWith('en'));
+            const select = document.getElementById('browserVoiceSelect');
+            if (!select) return;
+
+            select.innerHTML = '';
+            if (browserVoices.length === 0) {
+                select.innerHTML = '<option value="">預設英文語音</option>';
+                return;
+            }
+
+            // 優先排序美式與英式自然語音
+            browserVoices.sort((a, b) => {
+                const aScore = (a.name.includes('Google') || a.name.includes('Natural') || a.lang === 'en-US') ? -1 : 1;
+                const bScore = (b.name.includes('Google') || b.name.includes('Natural') || b.lang === 'en-US') ? -1 : 1;
+                return aScore - bScore;
+            });
+
+            browserVoices.forEach((voice, index) => {
+                const option = document.createElement('option');
+                option.value = index;
+                option.textContent = `${voice.name} (${voice.lang})`;
+                select.appendChild(option);
+            });
+        }
+
+        // ==========================================
+        // UI 輔助函式
+        // ==========================================
+        function showToast(message, type = 'info') {
+            const toast = document.getElementById('toast');
+            const toastMessage = document.getElementById('toastMessage');
+            const toastIcon = document.getElementById('toastIcon');
+
+            toastMessage.textContent = message;
+            if (type === 'error') {
+                toastIcon.className = 'fa-solid fa-circle-exclamation text-rose-400';
+            } else if (type === 'success') {
+                toastIcon.className = 'fa-solid fa-circle-check text-emerald-400';
+            } else {
+                toastIcon.className = 'fa-solid fa-circle-info text-brand-400';
+            }
+
+            toast.classList.remove('translate-y-20', 'opacity-0');
+            setTimeout(() => {
+                toast.classList.add('translate-y-20', 'opacity-0');
+            }, 3000);
+        }
+
+        function updateRateDisplay(val) {
+            document.getElementById('rateValue').textContent = `${parseFloat(val).toFixed(2)}x`;
+        }
+
+        function loadExampleText() {
+            document.getElementById('chineseInput').value = 
+                "大家好！我的名字叫小明，今年十歲。\n我最喜歡的動物是可愛的貓咪，因為牠們很安靜又喜歡睡覺。\n每天放學後，我都會跟我的好朋友一起去公園打籃球。謝謝大家！";
+            showToast('已載入範例講稿！', 'success');
+        }
+
+        function openSettingsModal() {
+            document.getElementById('settingsModal').classList.remove('hidden');
+        }
+
+        function closeSettingsModal() {
+            document.getElementById('settingsModal').classList.add('hidden');
+        }
+
+        function saveSettings() {
+            const key = document.getElementById('apiKeyInput').value.trim();
+            localStorage.setItem('efl_gemini_api_key', key);
+            userApiKey = key;
+            closeSettingsModal();
+            showToast('設定已儲存！', 'success');
+        }
+
+        function toggleVoiceEngine() {
+            const engine = document.getElementById('voiceEngineSelect').value;
+            if (engine === 'gemini') {
+                showToast('已切換至 Gemini AI 真人感語音', 'info');
+            } else {
+                showToast('已切換至瀏覽器內建語音 (支援即時調速)', 'info');
+            }
+        }
+
+        // ==========================================
+        // 核心功能 1：呼叫 Gemini API 進行翻譯與 Chunk 斷句
+        // ==========================================
+        async function translateScript() {
+            const chineseText = document.getElementById('chineseInput').value.trim();
+            if (!chineseText) {
+                showToast('請先輸入或貼上中文講稿喔！', 'error');
+                return;
+            }
+
+            const translateBtn = document.getElementById('translateBtn');
+            const loadingSection = document.getElementById('loadingSection');
+            const resultSection = document.getElementById('resultSection');
+
+            translateBtn.disabled = true;
+            translateBtn.classList.add('opacity-50', 'cursor-not-allowed');
+            loadingSection.classList.remove('hidden');
+            resultSection.classList.add('hidden');
+
+            const systemPrompt = `你是一位親切專業的台灣國小英文老師（EFL 教學專家）。
+請將學生輸入的中文講稿，翻譯成「適合國小三到六年級程度」的簡單、自然英文。
+規則：
+1. 使用簡單常見的單字與基本句型（例如 Hello everyone, My name is..., I like..., Because...）。
+2. 將每一句英文按照「自然的朗讀換氣點 / 意群 (Sense Groups / Chunks)」切分。
+3. 請務必只回傳 JSON 格式的陣列，每個物件包含：
+   - "chinese": 原本的單句中文
+   - "english": 完整的英文句子
+   - "chunks": 將該英文句子切分成意群的字串陣列（例如 ["Hello everyone!", "My name is", "Xiao Ming."]）`;
+
+            const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${userApiKey}`;
+            const payload = {
+                contents: [{ parts: [{ text: chineseText }] }],
+                systemInstruction: { parts: [{ text: systemPrompt }] },
+                generationConfig: {
+                    responseMimeType: "application/json",
+                    responseSchema: {
+                        type: "ARRAY",
+                        items: {
+                            type: "OBJECT",
+                            properties: {
+                                chinese: { type: "STRING" },
+                                english: { type: "STRING" },
+                                chunks: {
+                                    type: "ARRAY",
+                                    items: { type: "STRING" }
+                                }
+                            },
+                            required: ["chinese", "english", "chunks"]
+                        }
+                    }
+                }
+            };
+
+            try {
+                const response = await fetch(apiUrl, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+
+                if (!response.ok) {
+                    throw new Error(`API 錯誤 (${response.status})，請確認設定中的 API Key 是否正確。`);
+                }
+
+                const result = await response.json();
+                const jsonText = result.candidates?.[0]?.content?.parts?.[0]?.text;
+                if (!jsonText) throw new Error('無法取得翻譯結果');
+
+                parsedSentences = JSON.parse(jsonText);
+                renderSentences(parsedSentences);
+
+                loadingSection.classList.add('hidden');
+                resultSection.classList.remove('hidden');
+                showToast('翻譯與斷句完成！', 'success');
+
+            } catch (error) {
+                console.error('翻譯失敗:', error);
+                loadingSection.classList.add('hidden');
+                showToast(error.message || '翻譯時發生錯誤，請稍後再試', 'error');
+            } finally {
+                translateBtn.disabled = false;
+                translateBtn.classList.remove('opacity-50', 'cursor-not-allowed');
+            }
+        }
+
+        // 渲染翻譯結果與 Chunk 卡片
+        function renderSentences(sentences) {
+            const container = document.getElementById('sentencesContainer');
+            container.innerHTML = '';
+
+            sentences.forEach((item, sIndex) => {
+                const card = document.createElement('div');
+                card.className = 'chunk-card bg-white rounded-2xl border border-slate-200 p-5 shadow-sm';
+
+                // 卡片頂部：中文原句 + 單句播放按鈕
+                const header = document.createElement('div');
+                header.className = 'flex items-start justify-between gap-3 pb-3 border-b border-slate-100';
+                header.innerHTML = `
+                    <div class="flex items-start space-x-2.5">
+                        <span class="mt-0.5 w-6 h-6 shrink-0 rounded-full bg-slate-100 text-slate-600 text-xs font-bold flex items-center justify-center">${sIndex + 1}</span>
+                        <p class="text-slate-600 text-sm sm:text-base font-medium leading-relaxed">${escapeHtml(item.chinese)}</p>
+                    </div>
+                    <button onclick="speakText(${JSON.stringify(item.english).replace(/"/g, '&quot;')})" 
+                        class="shrink-0 w-9 h-9 rounded-xl bg-brand-50 hover:bg-brand-100 text-brand-600 flex items-center justify-center transition" title="朗讀這一句">
+                        <i class="fa-solid fa-volume-high"></i>
+                    </button>
+                `;
+
+                // 卡片主體：Chunks (黃底換氣區塊) + 可點擊單字
+                const chunksContainer = document.createElement('div');
+                chunksContainer.className = 'mt-4 flex flex-wrap items-center gap-3';
+
+                item.chunks.forEach((chunkText, cIndex) => {
+                    const chunkEl = document.createElement('div');
+                    chunkEl.className = 'inline-flex flex-wrap items-center gap-1 bg-amber-50/90 border-2 border-amber-200 rounded-xl px-3 py-2';
+
+                    // 將每個 chunk 拆成單字按鈕
+                    const words = chunkText.trim().split(/\s+/);
+                    words.forEach(word => {
+                        const wordBtn = document.createElement('button');
+                        wordBtn.className = 'word-btn px-1.5 py-0.5 rounded-lg text-lg sm:text-xl font-bold text-slate-800 cursor-pointer';
+                        wordBtn.textContent = word;
+                        // 清理標點符號以確保單字發音準確
+                        const cleanWord = word.replace(/^[^\w']+|[^\w']+$/g, '');
+                        wordBtn.onclick = (e) => {
+                            e.stopPropagation();
+                            speakSingleWord(cleanWord || word);
+                        };
+                        chunkEl.appendChild(wordBtn);
+                    });
+
+                    // 每個 Chunk 的小喇叭按鈕
+                    const chunkPlayBtn = document.createElement('button');
+                    chunkPlayBtn.className = 'ml-1.5 w-7 h-7 rounded-lg bg-amber-200/70 hover:bg-amber-300 text-amber-900 flex items-center justify-center transition text-xs';
+                    chunkPlayBtn.title = '朗讀這個 Chunk';
+                    chunkPlayBtn.innerHTML = '<i class="fa-solid fa-play"></i>';
+                    chunkPlayBtn.onclick = () => speakText(chunkText);
+                    chunkEl.appendChild(chunkPlayBtn);
+
+                    chunksContainer.appendChild(chunkEl);
+
+                    // 在 Chunks 之間加上斜線換氣提示
+                    if (cIndex < item.chunks.length - 1) {
+                        const slash = document.createElement('span');
+                        slash.className = 'text-amber-400 font-bold text-xl select-none';
+                        slash.textContent = '/';
+                        chunksContainer.appendChild(slash);
+                    }
+                });
+
+                card.appendChild(header);
+                card.appendChild(chunksContainer);
+                container.appendChild(card);
+            });
+        }
+
+        // ==========================================
+        // 核心功能 2：語音播放 (支援 Gemini AI TTS 與瀏覽器內建語音)
+        // ==========================================
+        function stopAudio() {
+            if (window.speechSynthesis) {
+                window.speechSynthesis.cancel();
+            }
+            if (currentAudio) {
+                currentAudio.pause();
+                currentAudio = null;
+            }
+        }
+
+        // 單字發音 (為了即時反應，單字一律使用瀏覽器內建語音)
+        function speakSingleWord(word) {
+            stopAudio();
+            if (!window.speechSynthesis) {
+                showToast('您的瀏覽器不支援語音功能', 'error');
+                return;
+            }
+            const utterance = new SpeechSynthesisUtterance(word);
+            utterance.lang = 'en-US';
+            utterance.rate = Math.max(0.6, parseFloat(document.getElementById('rateSlider').value) - 0.1);
+            assignBrowserVoice(utterance);
+            window.speechSynthesis.speak(utterance);
+        }
+
+        // 朗讀整篇
+        function playAllScript() {
+            if (parsedSentences.length === 0) return;
+            const fullText = parsedSentences.map(s => s.english).join(' ');
+            speakText(fullText);
+        }
+
+        // 依據選擇的引擎朗讀句子或 Chunk
+        function speakText(text) {
+            stopAudio();
+            const engine = document.getElementById('voiceEngineSelect').value;
+            if (engine === 'gemini') {
+                speakWithGeminiTTS(text);
+            } else {
+                speakWithBrowserTTS(text);
+            }
+        }
+
+        function assignBrowserVoice(utterance) {
+            const select = document.getElementById('browserVoiceSelect');
+            if (select && select.value !== '' && browserVoices[select.value]) {
+                utterance.voice = browserVoices[select.value];
+            }
+        }
+
+        function speakWithBrowserTTS(text) {
+            if (!window.speechSynthesis) {
+                showToast('您的瀏覽器不支援語音功能', 'error');
+                return;
+            }
+            const utterance = new SpeechSynthesisUtterance(text);
+            utterance.lang = 'en-US';
+            utterance.rate = parseFloat(document.getElementById('rateSlider').value);
+            assignBrowserVoice(utterance);
+            window.speechSynthesis.speak(utterance);
+        }
+
+        // 使用 Gemini 2.5 Flash TTS 產生自然真人感語音
+        async function speakWithGeminiTTS(text) {
+            showToast('正在產生 AI 真人感語音...', 'info');
+            const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-tts:generateContent?key=${userApiKey}`;
+            const payload = {
+                contents: [{
+                    parts: [{ text: `Read this clearly and warmly for an elementary school student: ${text}` }]
+                }],
+                generationConfig: {
+                    responseModalities: ["AUDIO"],
+                    speechConfig: {
+                        voiceConfig: {
+                            prebuiltVoiceConfig: { voiceName: "Aoede" } // 親切自然的聲音
+                        }
+                    }
+                },
+                model: "gemini-2.5-flash-preview-tts"
+            };
+
+            try {
+                const response = await fetch(apiUrl, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+
+                if (!response.ok) throw new Error('AI 語音呼叫失敗，自動切換回瀏覽器語音');
+
+                const result = await response.json();
+                const part = result?.candidates?.[0]?.content?.parts?.[0];
+                const audioData = part?.inlineData?.data;
+                const mimeType = part?.inlineData?.mimeType;
+
+                if (audioData && mimeType && mimeType.startsWith('audio/')) {
+                    const rateMatch = mimeType.match(/rate=(\d+)/);
+                    const sampleRate = rateMatch ? parseInt(rateMatch[1], 10) : 24000;
+                    const pcmBuffer = base64ToArrayBuffer(audioData);
+                    const pcm16 = new Int16Array(pcmBuffer);
+                    const wavBlob = pcmToWav(pcm16, sampleRate);
+                    const audioUrl = URL.createObjectURL(wavBlob);
+
+                    currentAudio = new Audio(audioUrl);
+                    currentAudio.playbackRate = parseFloat(document.getElementById('rateSlider').value);
+                    currentAudio.play();
+                } else {
+                    throw new Error('音訊格式錯誤');
+                }
+            } catch (err) {
+                console.warn('Gemini TTS 失敗，改用瀏覽器語音:', err);
+                showToast('改用瀏覽器內建語音朗讀', 'info');
+                speakWithBrowserTTS(text);
+            }
+        }
+
+        // ==========================================
+        // PCM 轉 WAV 工具函式 (Gemini TTS 專用)
+        // ==========================================
+        function base64ToArrayBuffer(base64) {
+            const binaryString = atob(base64);
+            const len = binaryString.length;
+            const bytes = new Uint8Array(len);
+            for (let i = 0; i < len; i++) {
+                bytes[i] = binaryString.charCodeAt(i);
+            }
+            return bytes.buffer;
+        }
+
+        function pcmToWav(pcm16Data, sampleRate) {
+            const buffer = new ArrayBuffer(44 + pcm16Data.length * 2);
+            const view = new DataView(buffer);
+
+            const writeString = (offset, string) => {
+                for (let i = 0; i < string.length; i++) {
+                    view.setUint8(offset + i, string.charCodeAt(i));
+                }
+            };
+
+            writeString(0, 'RIFF');
+            view.setUint32(4, 36 + pcm16Data.length * 2, true);
+            writeString(8, 'WAVE');
+            writeString(12, 'fmt ');
+            view.setUint32(16, 16, true);
+            view.setUint16(20, 1, true);
+            view.setUint16(22, 1, true);
+            view.setUint32(24, sampleRate, true);
+            view.setUint32(28, sampleRate * 2, true);
+            view.setUint16(32, 2, true);
+            view.setUint16(34, 16, true);
+            writeString(36, 'data');
+            view.setUint32(40, pcm16Data.length * 2, true);
+
+            let offset = 44;
+            for (let i = 0; i < pcm16Data.length; i++, offset += 2) {
+                view.setInt16(offset, pcm16Data[i], true);
+            }
+            return new Blob([view], { type: 'audio/wav' });
+        }
+
+        // ==========================================
+        // 其他工具函式
+        // ==========================================
+        function copyEnglishText() {
+            if (parsedSentences.length === 0) return;
+            const fullText = parsedSentences.map(s => s.english).join('\n');
+            const textarea = document.createElement('textarea');
+            textarea.value = fullText;
+            document.body.appendChild(textarea);
+            textarea.select();
+            try {
+                document.execCommand('copy');
+                showToast('已複製整篇英文講稿！', 'success');
+            } catch (e) {
+                showToast('複製失敗，請手動選取複製', 'error');
+            }
+            document.body.removeChild(textarea);
+        }
+
+        function escapeHtml(str) {
+            return str.replace(/[&<>"']/g, function(m) {
+                return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m];
+            });
+        }
+    </script>
+</body>
+</html>
